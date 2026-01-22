@@ -42,7 +42,7 @@ const MainContent = ({ messages, activeTab, onTabChange }: MainContentProps) => 
 
       <div className="ai-response-section">
         <div className="ai-header">
-          <span className="ai-title">Libra AI</span>
+          <span className="ai-title">email AI</span>
           <span className="ai-time">{currentTime}</span>
         </div>
 

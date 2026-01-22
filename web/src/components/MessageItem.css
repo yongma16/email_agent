@@ -243,6 +243,33 @@
   font-size: 0.875rem;
 }
 
+/* Loading 消息样式 */
+.loading-message {
+  color: #3b82f6;
+  font-style: italic;
+  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loading-message::after {
+  content: '...';
+  animation: dots 1.5s steps(4, end) infinite;
+}
+
+@keyframes dots {
+  0%, 20% {
+    content: '.';
+  }
+  40% {
+    content: '..';
+  }
+  60%, 100% {
+    content: '...';
+  }
+}
+
 /* 建议问题样式 */
 .message-suggested-questions {
   margin-top: 12px;

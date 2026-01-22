@@ -41,7 +41,8 @@ export async function chatAgent(request: ChatRequest): Promise<ChatResponse> {
         },
         body: JSON.stringify({
             query: request.query,
-            conversation_id: request.conversation_id || '',
+            // 只有当 conversation_id 存在时才包含在请求中
+            ...(request.conversation_id && { conversation_id: request.conversation_id }),
             inputs: request.inputs || {},
             files: request.files || [],
             response_mode: request.response_mode || 'blocking',
@@ -93,7 +94,8 @@ export function chatAgentStream(
             inputs: request.inputs || {},
             query: request.query,
             response_mode: 'streaming',
-            conversation_id: request.conversation_id || '',
+            // 只有当 conversation_id 存在时才包含在请求中
+            ...(request.conversation_id && { conversation_id: request.conversation_id }),
             user: request.user || 'default-user',
             files: request.files || [],
         }),

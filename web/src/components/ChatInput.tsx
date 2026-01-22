@@ -4,11 +4,10 @@ import { uploadFile } from '../services/api'
 
 import { ChatFile } from '../services/api'
 
-const DEFAULT_USER = 'default-user' // 默认用户标识
-
 interface ChatInputProps {
   onSend: (message: string, files?: ChatFile[]) => void
   disabled?: boolean
+  userEmail?: string
 }
 
 interface UploadedFile {
@@ -17,7 +16,7 @@ interface UploadedFile {
   preview?: string
 }
 
-const ChatInput = ({ onSend, disabled = false }: ChatInputProps) => {
+const ChatInput = ({ onSend, disabled = false, userEmail }: ChatInputProps) => {
   const [message, setMessage] = useState('')
   const [selectedModel, setSelectedModel] = useState('GPT 41')
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([])
@@ -61,7 +60,7 @@ const ChatInput = ({ onSend, disabled = false }: ChatInputProps) => {
     try {
       const uploadPromises = imageFiles.map(async (file) => {
         try {
-          const response = await uploadFile(file, DEFAULT_USER)
+          const response = await uploadFile(file, userEmail || 'default-user')
           
           // Dify API 直接返回文件对象
           if (!response.source_url) {

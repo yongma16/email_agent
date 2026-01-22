@@ -87,7 +87,7 @@ const MessageItem = ({ message, enableTyping = false, isLoading = false, onFeedb
             ))}
           </div>
         )}
-        {/* 即使内容为空也显示，用于展示空回复 */}
+        {/* 即使内容为空也显示，用于展示空回复或 loading */}
         <div className="message-text markdown-content">
           {displayContent && displayContent.trim().length > 0 ? (
             <>
@@ -95,7 +95,12 @@ const MessageItem = ({ message, enableTyping = false, isLoading = false, onFeedb
               {showCursor && <span className="typing-cursor">|</span>}
             </>
           ) : (
-            <span className="empty-message">（空回复）</span>
+            // 如果是流式消息且正在加载，显示 loading；否则显示空回复
+            isStreaming && isLoading ? (
+              <span className="loading-message">正在思考中...</span>
+            ) : (
+              <span className="empty-message">（空回复）</span>
+            )
           )}
         </div>
         {/* 建议问题 */}

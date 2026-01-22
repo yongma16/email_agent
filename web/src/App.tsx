@@ -3,6 +3,7 @@ import './App.css'
 import ChatPanel from './components/ChatPanel'
 import RenderArea from './components/RenderArea'
 import Resizer from './components/Resizer'
+import EmailInput from './components/EmailInput'
 import { chatAgentStream, extractContent, stopChat, getMessages, getSuggestedQuestions, DifyMessage } from './services/api'
 import { ChatFile } from './services/api'
 
@@ -20,9 +21,13 @@ export interface Message {
 }
 
 const CONVERSATION_ID_KEY = 'email_agent_conversation_id'
-const DEFAULT_USER = 'default-user' // 默认用户标识
+const USER_EMAIL_KEY = 'email_agent_user_email'
 
 function App() {
+  // 从 localStorage 读取用户邮箱
+  const [userEmail, setUserEmail] = useState<string>(() => {
+    return localStorage.getItem(USER_EMAIL_KEY) || ''
+  })
   const [messages, setMessages] = useState<Message[]>([])
   const [renderContent, setRenderContent] = useState<{ html: string | null; mjml: string | null }>({ html: null, mjml: null })
   const [isLoading, setIsLoading] = useState(false)
@@ -73,13 +78,17 @@ function App() {
 
     setIsLoadingHistory(true)
     try {
-      const response = await getMessages({ conversation_id: convId })
+      const response = await getMessages({ conversation_id: convId, user: userEmail })
 
       // 将 Dify 消息转换为前端消息格式
       const historyMessages: Message[] = []
 
-      // 如果返回数据为空，创建空消息展示
+      // 如果返回数据为空，说明没有历史消息
       if (!response.data || response.data.length === 0) {
+        // 没有历史消息时，清空 conversation_id，这样初始对话就不会传递
+        setConversationId('')
+        localStorage.removeItem(CONVERSATION_ID_KEY)
+
         // 即使数据为空，也创建一个空的 assistant 消息用于展示
         const emptyMessage: Message = {
           id: `empty-${Date.now()}`,
@@ -105,6 +114,12 @@ function App() {
           }
           historyMessages.push(emptyMessage)
         }
+
+        // 如果有历史消息，设置 conversation_id（用于后续对话）
+        // 只有当 conversationId 为空或不同时才更新，避免重复触发
+        if (!conversationId || conversationId !== convId) {
+          setConversationId(convId)
+        }
       }
 
       // 按时间戳排序（从旧到新）
@@ -114,6 +129,16 @@ function App() {
 
       setMessages(historyMessages)
       setLoadedConversationId(convId)
+
+      // 如果有历史消息，设置 conversation_id（用于后续对话）
+      // 如果没有历史消息，已经在上面清空了
+      if (response.data && response.data.length > 0) {
+        // 只有当有历史消息时才设置 conversation_id
+        // 如果当前 conversationId 为空或不同，才更新（避免重复触发）
+        if (!conversationId || conversationId !== convId) {
+          setConversationId(convId)
+        }
+      }
 
       // 如果有最后一条 AI 消息，提取 HTML/MJML
       const lastAssistantMsg = historyMessages
@@ -138,23 +163,57 @@ function App() {
   }, [conversationId])
 
   // 页面初始化时，如果有 conversation_id，加载历史消息
+  // 注意：只有在有 userEmail 的情况下才加载历史消息（新用户没有 conversation_id，不会触发）
   useEffect(() => {
+    // 如果没有用户邮箱，不加载历史消息（新用户）
+    if (!userEmail) return
+
     const savedConversationId = localStorage.getItem(CONVERSATION_ID_KEY)
-    if (savedConversationId) {
-      setConversationId(savedConversationId)
-      // 直接调用 loadHistoryMessages，不依赖 loadedConversationId
-      loadHistoryMessages(savedConversationId)
+    if (savedConversationId && savedConversationId.trim().length > 0) {
+      // 直接调用 loadHistoryMessages，不设置 conversationId，避免触发另一个 useEffect
+      // 这样只会请求一次
+      loadHistoryMessages(savedConversationId).then(() => {
+        // 加载完成后，loadHistoryMessages 内部会处理 conversation_id 的设置或清空
+      }).catch(() => {
+        // 如果加载失败，清空 conversation_id
+        setConversationId('')
+        localStorage.removeItem(CONVERSATION_ID_KEY)
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []) // 只在组件挂载时执行一次
+  }, [userEmail]) // 依赖 userEmail，当用户输入邮箱后才加载历史消息
 
   // 当 conversation_id 变化时，加载历史消息（只在首次设置或变化时加载）
+  // 注意：初始化时不会触发这个，因为初始化时直接调用 loadHistoryMessages，不设置 conversationId
+  // 注意：对话进行中（isLoading）时不要加载历史消息，避免覆盖当前对话
+  // 注意：对话完成后设置 conversation_id 时，不要立即加载历史消息（因为当前对话已经在消息列表中了）
+  // 只有在用户手动切换对话或刷新页面时才加载历史消息
   useEffect(() => {
-    if (conversationId && conversationId !== loadedConversationId && !isLoadingHistory) {
-      loadHistoryMessages(conversationId)
+    // 只有在以下情况才加载历史消息：
+    // 1. 有 conversation_id
+    // 2. 不是当前已加载的 conversation_id
+    // 3. 不在加载历史消息中
+    // 4. 不在对话进行中
+    // 5. 有用户邮箱
+    if (conversationId &&
+      conversationId !== loadedConversationId &&
+      !isLoadingHistory &&
+      !isLoading &&
+      userEmail) {
+      // 只有在初始化时（loadedConversationId 为空）才加载历史消息
+      // 对话完成后设置 conversation_id 不会触发加载（因为 loadedConversationId 已经设置）
+      if (!loadedConversationId) {
+        loadHistoryMessages(conversationId)
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId])
+
+  // 处理邮箱提交
+  const handleEmailSubmit = (email: string) => {
+    setUserEmail(email)
+    localStorage.setItem(USER_EMAIL_KEY, email)
+  }
 
   const handleSendMessage = async (content: string, files?: ChatFile[]) => {
     const userMessage: Message = {
@@ -182,15 +241,22 @@ function App() {
     // 使用 useRef 来保持累积答案的引用，避免闭包问题
     const accumulatedAnswerRef = { current: '' }
 
+    // 判断是否是首次对话：如果当前消息列表只有刚添加的用户消息和 assistant 占位符，说明是首次对话
+    // 首次对话时不传递 conversation_id，只传递 user
+    const isFirstMessage = messages.length === 0 ||
+      (messages.length === 1 && messages[0].role === 'assistant' && !messages[0].content)
+
     // 使用流式模式
+    // 首次对话时不传递 conversation_id，后续对话才传递用于连续对话
     const abort = chatAgentStream(
       {
         query: content,
-        conversation_id: conversationId,
+        // 首次对话时不传递 conversation_id，只传递 user
+        conversation_id: isFirstMessage ? undefined : (conversationId || undefined),
         inputs: {},
         files: files || [],
         response_mode: 'streaming',
-        user: DEFAULT_USER
+        user: userEmail
       },
       {
         onChunk: (chunk) => {
@@ -198,6 +264,12 @@ function App() {
           if (chunk.task_id) {
             setCurrentTaskId(chunk.task_id)
           }
+
+          // 提取 conversation_id 但不立即设置，避免在对话进行中触发历史消息加载
+          // conversation_id 会在 onComplete 中统一设置，避免覆盖当前对话
+          // if (chunk.conversation_id) {
+          //   setConversationId(chunk.conversation_id)
+          // }
 
           // 根据事件类型处理数据
           const eventType = chunk.event
@@ -289,7 +361,13 @@ function App() {
         },
         onComplete: async (_taskId, convId) => {
           // 更新 conversation_id
+          // 注意：这里设置 conversation_id 不会触发历史消息加载，因为：
+          // 1. isLoading 在设置 conversation_id 前可能还是 true（但会在 finally 中设置为 false）
+          // 2. 我们会在设置 conversation_id 前先设置 loadedConversationId，避免触发 useEffect
           if (convId) {
+            // 先设置 loadedConversationId，避免触发历史消息加载
+            setLoadedConversationId(convId)
+            // 然后设置 conversation_id（用于后续对话）
             setConversationId(convId)
           }
 
@@ -320,7 +398,7 @@ function App() {
             if (messageId) {
               getSuggestedQuestions({ 
                 message_id: messageId,
-                user: DEFAULT_USER 
+                user: userEmail 
               })
                 .then(response => {
                   // 只有当有建议问题且不为空时才设置
@@ -382,6 +460,11 @@ function App() {
   }
 
 
+  // 如果未输入邮箱，显示邮箱输入界面
+  if (!userEmail) {
+    return <EmailInput onSubmit={handleEmailSubmit} />
+  }
+
   return (
     <div className="app-container">
       <div
@@ -395,6 +478,7 @@ function App() {
           onStop={handleStopChat}
           canStop={isLoading && currentTaskId !== null}
           onSuggestedQuestionClick={(question) => handleSendMessage(question)}
+          userEmail={userEmail}
         />
       </div>
       <Resizer

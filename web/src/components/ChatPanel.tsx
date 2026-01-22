@@ -13,9 +13,10 @@ interface ChatPanelProps {
   onStop?: () => void
   canStop?: boolean
   onSuggestedQuestionClick?: (question: string) => void
+  userEmail?: string
 }
 
-const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = false, onSuggestedQuestionClick }: ChatPanelProps) => {
+const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = false, onSuggestedQuestionClick, userEmail }: ChatPanelProps) => {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [typingMessageIds, setTypingMessageIds] = useState<Set<string>>(new Set())
 
@@ -92,7 +93,7 @@ const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = fals
         <div ref={messagesEndRef} />
       </div>
       <div className="chat-input-wrapper">
-        <ChatInput onSend={onSend} disabled={false} />
+        <ChatInput onSend={onSend} disabled={false} userEmail={userEmail} />
       </div>
     </div>
   )
