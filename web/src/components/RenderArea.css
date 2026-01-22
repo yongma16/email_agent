@@ -12,6 +12,7 @@
   padding: 16px 20px;
   border-bottom: 1px solid #e5e7eb;
   background-color: #f9fafb;
+  gap: 12px;
 }
 
 .render-header h2 {
@@ -19,11 +20,43 @@
   font-size: 18px;
   font-weight: 600;
   color: #111827;
+  flex-shrink: 0;
+}
+
+.render-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .render-toolbar {
   display: flex;
   gap: 4px;
+}
+
+.export-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.export-btn {
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  background-color: #ffffff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #374151;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.export-btn:hover {
+  background-color: #f3f4f6;
+  border-color: #9ca3af;
 }
 
 .render-placeholder {
@@ -74,25 +107,74 @@
   background-color: #ffffff;
 }
 
-.html-code {
-  margin: 0;
-  padding: 12px;
-  background-color: #1f2937;
-  color: #e5e7eb;
-  border-radius: 6px;
-  font-size: 12px;
-  font-family: 'Courier New', monospace;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-x: auto;
+.preview-wrapper {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
 }
 
 .html-preview {
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   overflow: auto;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   padding: 16px;
   background-color: #ffffff;
+}
+
+.code-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background-color: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.copy-btn {
+  padding: 4px 8px;
+  border: 1px solid #d1d5db;
+  background-color: #ffffff;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  color: #6b7280;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.copy-btn:hover {
+  background-color: #f3f4f6;
+  border-color: #9ca3af;
+  color: #374151;
+}
+
+.code-content {
+  flex: 1;
+  margin: 0;
+  padding: 12px;
+  background-color: #1f2937;
+  color: #e5e7eb;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow: auto;
+  line-height: 1.5;
 }

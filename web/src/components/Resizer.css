@@ -1,0 +1,40 @@
+.resizer {
+  width: 4px;
+  background-color: transparent;
+  cursor: col-resize;
+  position: relative;
+  flex-shrink: 0;
+  z-index: 10;
+  transition: background-color 0.2s;
+  user-select: none;
+}
+
+.resizer:hover {
+  background-color: rgba(59, 130, 246, 0.2);
+}
+
+.resizer:active {
+  background-color: #3b82f6;
+}
+
+.resizer-handle {
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.resizer:hover .resizer-handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 40px;
+  background-color: #3b82f6;
+  border-radius: 1px;
+}

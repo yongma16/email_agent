@@ -10,6 +10,9 @@
   padding: 16px 20px;
   border-bottom: 1px solid #e5e7eb;
   background-color: #f9fafb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .chat-header h2 {
@@ -17,6 +20,30 @@
   font-size: 18px;
   font-weight: 600;
   color: #111827;
+}
+
+.stop-button {
+  padding: 6px 12px;
+  border: 1px solid #ef4444;
+  background-color: #ffffff;
+  color: #ef4444;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stop-button:hover {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+.stop-button:active {
+  transform: scale(0.98);
 }
 
 .chat-messages {
@@ -68,6 +95,19 @@
   border-radius: 18px 18px 4px 18px;
 }
 
+.chat-message.user .message-text .markdown-content {
+  color: #ffffff;
+}
+
+.chat-message.user .message-text .markdown-content a {
+  color: #bfdbfe;
+}
+
+.chat-message.user .message-text .markdown-content code {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
 .chat-message.assistant .message-text {
   background-color: #f3f4f6;
   color: #111827;
@@ -99,6 +139,19 @@
   word-wrap: break-word;
   line-height: 1.5;
   font-size: 14px;
+  overflow-wrap: break-word;
+}
+
+.message-text .markdown-content {
+  display: inline;
+}
+
+.message-text .markdown-content > *:first-child {
+  margin-top: 0;
+}
+
+.message-text .markdown-content > *:last-child {
+  margin-bottom: 0;
 }
 
 .message-time {
@@ -110,4 +163,40 @@
 .chat-input-wrapper {
   border-top: 1px solid #e5e7eb;
   background-color: #ffffff;
+}
+
+.loading {
+  background-color: #f3f4f6 !important;
+  color: #6b7280 !important;
+}
+
+.loading-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.loading-dots span {
+  animation: loading-dot 1.4s infinite;
+  animation-delay: calc(var(--i) * 0.2s);
+}
+
+.loading-dots span:nth-child(1) {
+  --i: 0;
+}
+
+.loading-dots span:nth-child(2) {
+  --i: 1;
+}
+
+.loading-dots span:nth-child(3) {
+  --i: 2;
+}
+
+@keyframes loading-dot {
+  0%, 60%, 100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
 }

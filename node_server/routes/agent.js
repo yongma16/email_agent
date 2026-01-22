@@ -1,16 +1,28 @@
 const express = require('express');
 const axios = require('axios');
+const FormData = require('form-data');
+const multer = require('multer');
 const router = express.Router();
+
+// Configure multer for file uploads (memory storage)
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+        fileSize: 50 * 1024 * 1024 // 50MB limit
+    }
+});
 
 // Dify.ai API configuration - must be set in .env file
 const DIFY_API_URL = process.env.DIFY_API_URL;
 const DIFY_API_KEY = process.env.DIFY_API_KEY;
+const DIFY_FILE_UPLOAD_URL = process.env.DIFY_FILE_UPLOAD_URL || 'https://api.dify.ai/v1/files/upload';
 
 // Validate environment variables
 if (!DIFY_API_URL || !DIFY_API_KEY) {
     console.error('Error: DIFY_API_URL and DIFY_API_KEY must be set in .env file');
     console.error('Please create a .env file with the following variables:');
     console.error('DIFY_API_URL=https://api.dify.ai/v1/chat-messages');
+    console.error('DIFY_FILE_UPLOAD_URL=https://api.dify.ai/v1/files/upload');
     console.error('DIFY_API_KEY=your-api-key-here');
 }
 
@@ -140,6 +152,228 @@ router.post('/chat', async (req, res) => {
 });
 
 /**
+ * POST /api/agent/upload
+ * Upload file(s) to Dify.ai
+ * 
+ * Request: multipart/form-data
+ * - file: Single file to upload (optional if files is provided)
+ * - files: Multiple files to upload (optional if file is provided)
+ * - user: User identifier (optional, default: 'default-user')
+ * 
+ * Note: You can use either 'file' (single) or 'files' (multiple) field name
+ */
+router.post('/upload', upload.fields([
+    { name: 'file', maxCount: 1 },
+    { name: 'files', maxCount: 10 }
+]), async (req, res) => {
+    try {
+        // Validate environment variables
+        if (!DIFY_API_KEY) {
+            return res.status(500).json({
+                error: 'Configuration Error',
+                message: 'DIFY_API_KEY must be set in .env file'
+            });
+        }
+
+        // Get files from request (support both 'file' and 'files' field names)
+        const singleFile = req.files && req.files['file'] ? req.files['file'][0] : null;
+        const multipleFiles = req.files && req.files['files'] ? req.files['files'] : [];
+
+        // Combine all files
+        const files = [];
+        if (singleFile) {
+            files.push(singleFile);
+        }
+        if (multipleFiles && multipleFiles.length > 0) {
+            files.push(...multipleFiles);
+        }
+
+        // Validate files
+        if (files.length === 0) {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'At least one file is required. Use field name "file" for single file or "files" for multiple files.'
+            });
+        }
+
+        // Get user from request body or use default
+        const user = req.body.user || 'default-user';
+
+        // Upload files sequentially to Dify API
+        const uploadResults = [];
+        const errors = [];
+
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            try {
+                // Create FormData for each file
+                const formData = new FormData();
+
+                // Append file buffer to form data
+                formData.append('file', file.buffer, {
+                    filename: file.originalname,
+                    contentType: file.mimetype
+                });
+
+                // Append user identifier
+                formData.append('user', user);
+
+                // Configure axios request
+                const config = {
+                    method: 'post',
+                    url: DIFY_FILE_UPLOAD_URL,
+                    headers: {
+                        'Authorization': `Bearer ${DIFY_API_KEY}`,
+                        'Accept': '*/*',
+                        ...formData.getHeaders()
+                    },
+                    data: formData,
+                    maxContentLength: Infinity,
+                    maxBodyLength: Infinity
+                };
+
+                // Send request to Dify API
+                const response = await axios(config);
+
+                uploadResults.push({
+                    filename: file.originalname,
+                    success: true,
+                    data: response.data
+                });
+            } catch (error) {
+                console.error(`Error uploading file ${file.originalname}:`, error);
+
+                errors.push({
+                    filename: file.originalname,
+                    success: false,
+                    error: error.response?.data?.message || error.message,
+                    status: error.response?.status
+                });
+            }
+        }
+
+        // Return results
+        const allSuccessful = errors.length === 0;
+        const statusCode = allSuccessful ? 200 : (uploadResults.length > 0 ? 207 : 500); // 207 = Multi-Status
+
+        res.status(statusCode).json({
+            success: allSuccessful,
+            total: files.length,
+            successful: uploadResults.length,
+            failed: errors.length,
+            results: uploadResults,
+            errors: errors.length > 0 ? errors : undefined,
+            timestamp: new Date().toISOString()
+        });
+    } catch (error) {
+        console.error('File upload error:', error);
+
+        // Handle axios errors
+        if (error.response) {
+            res.status(error.response.status).json({
+                error: 'Dify API Error',
+                message: error.response.data?.message || error.message,
+                status: error.response.status
+            });
+        } else if (error.request) {
+            res.status(503).json({
+                error: 'Service Unavailable',
+                message: 'No response from Dify API'
+            });
+        } else {
+            res.status(500).json({
+                error: 'Internal Server Error',
+                message: error.message
+            });
+        }
+    }
+});
+
+/**
+ * POST /api/agent/chat/:task_id/stop
+ * Stop a streaming chat response
+ * 
+ * Request body:
+ * {
+ *   "user": "string"  // Optional: User identifier (default: 'default-user')
+ * }
+ */
+router.post('/chat/:task_id/stop', async (req, res) => {
+    try {
+        // Validate environment variables
+        if (!DIFY_API_KEY) {
+            return res.status(500).json({
+                error: 'Configuration Error',
+                message: 'DIFY_API_KEY must be set in .env file'
+            });
+        }
+
+        // Get task_id from URL parameters
+        const task_id = req.params.task_id;
+        if (!task_id) {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'task_id is required in URL path'
+            });
+        }
+
+        // Get user from request body or use default
+        const user = req.body.user || 'default-user';
+
+        // Construct Dify API stop URL
+        const stopUrl = `https://api.dify.ai/v1/chat-messages/${task_id}/stop`;
+
+        // Configure axios request
+        const config = {
+            method: 'post',
+            url: stopUrl,
+            headers: {
+                'Authorization': `Bearer ${DIFY_API_KEY}`,
+                'Content-Type': 'application/json',
+                'Accept': '*/*'
+            },
+            data: {
+                user: user
+            }
+        };
+
+        // Send request to Dify API
+        const response = await axios(config);
+
+        res.json({
+            success: true,
+            data: response.data,
+            task_id: task_id,
+            timestamp: new Date().toISOString()
+        });
+    } catch (error) {
+        console.error('Stop chat error:', error);
+
+        // Handle axios errors
+        if (error.response) {
+            res.status(error.response.status).json({
+                error: 'Dify API Error',
+                message: error.response.data?.message || error.message,
+                status: error.response.status,
+                task_id: req.params.task_id
+            });
+        } else if (error.request) {
+            res.status(503).json({
+                error: 'Service Unavailable',
+                message: 'No response from Dify API',
+                task_id: req.params.task_id
+            });
+        } else {
+            res.status(500).json({
+                error: 'Internal Server Error',
+                message: error.message,
+                task_id: req.params.task_id
+            });
+        }
+    }
+});
+
+/**
  * GET /api/agent/health
  * Check if the agent service is available
  */
@@ -148,6 +382,7 @@ router.get('/health', (req, res) => {
         status: 'ok',
         service: 'Dify Agent',
         api_url: DIFY_API_URL,
+        file_upload_url: DIFY_FILE_UPLOAD_URL,
         timestamp: new Date().toISOString()
     });
 });
