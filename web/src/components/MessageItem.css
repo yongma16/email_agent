@@ -236,6 +236,13 @@
   border-top-color: rgba(0, 0, 0, 0.05);
 }
 
+/* 空消息样式 */
+.empty-message {
+  color: #9ca3af;
+  font-style: italic;
+  font-size: 0.875rem;
+}
+
 /* 建议问题样式 */
 .message-suggested-questions {
   margin-top: 12px;

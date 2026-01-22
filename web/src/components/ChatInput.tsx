@@ -4,6 +4,8 @@ import { uploadFile } from '../services/api'
 
 import { ChatFile } from '../services/api'
 
+const DEFAULT_USER = 'default-user' // 默认用户标识
+
 interface ChatInputProps {
   onSend: (message: string, files?: ChatFile[]) => void
   disabled?: boolean
@@ -59,26 +61,21 @@ const ChatInput = ({ onSend, disabled = false }: ChatInputProps) => {
     try {
       const uploadPromises = imageFiles.map(async (file) => {
         try {
-          const response = await uploadFile(file)
-          if (response.success && response.results.length > 0) {
-            const result = response.results[0]
-            // 优先使用 source_url，如果没有则使用 url
-            const sourceUrl = result.data?.source_url || result.data?.url || ''
-            
-            if (!sourceUrl) {
-              throw new Error('未获取到文件 URL')
-            }
-            
-            // 创建预览 URL
-            const preview = URL.createObjectURL(file)
-            
-            return {
-              sourceUrl,
-              filename: result.filename,
-              preview
-            }
+          const response = await uploadFile(file, DEFAULT_USER)
+          
+          // Dify API 直接返回文件对象
+          if (!response.source_url) {
+            throw new Error('未获取到文件 URL')
           }
-          throw new Error('上传失败')
+          
+          // 创建预览 URL
+          const preview = URL.createObjectURL(file)
+          
+          return {
+            sourceUrl: response.source_url,
+            filename: response.name,
+            preview
+          }
         } catch (error) {
           console.error('Upload error:', error)
           alert(`文件 ${file.name} 上传失败: ${error instanceof Error ? error.message : '未知错误'}`)

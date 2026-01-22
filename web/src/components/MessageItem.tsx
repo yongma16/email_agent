@@ -87,27 +87,34 @@ const MessageItem = ({ message, enableTyping = false, isLoading = false, onFeedb
             ))}
           </div>
         )}
-        {displayContent && (
-          <div className="message-text markdown-content">
-            <ReactMarkdown>{displayContent}</ReactMarkdown>
-            {showCursor && <span className="typing-cursor">|</span>}
-          </div>
-        )}
+        {/* 即使内容为空也显示，用于展示空回复 */}
+        <div className="message-text markdown-content">
+          {displayContent && displayContent.trim().length > 0 ? (
+            <>
+              <ReactMarkdown>{displayContent}</ReactMarkdown>
+              {showCursor && <span className="typing-cursor">|</span>}
+            </>
+          ) : (
+            <span className="empty-message">（空回复）</span>
+          )}
+        </div>
         {/* 建议问题 */}
         {message.role === 'assistant' && message.suggestedQuestions && message.suggestedQuestions.length > 0 && (
           <div className="message-suggested-questions">
             <div className="suggested-questions-label">建议问题：</div>
             <div className="suggested-questions-list">
-              {message.suggestedQuestions.map((question, index) => (
-                <button
-                  key={index}
-                  className="suggested-question-btn"
-                  onClick={() => onSuggestedQuestionClick && onSuggestedQuestionClick(question)}
-                  title="点击发送此问题"
-                >
-                  {question}
-                </button>
-              ))}
+              {message.suggestedQuestions
+                .filter(question => question && question.trim().length > 0)
+                .map((question, index) => (
+                  <button
+                    key={index}
+                    className="suggested-question-btn"
+                    onClick={() => onSuggestedQuestionClick && onSuggestedQuestionClick(question)}
+                    title="点击发送此问题"
+                  >
+                    {question}
+                  </button>
+                ))}
             </div>
           </div>
         )}

@@ -50,12 +50,13 @@ function App() {
       })
     }
 
-    // AI 回复消息
-    if (difyMsg.answer) {
+    // AI 回复消息 - 即使 answer 为空也创建，用于展示空回复
+    // 只要有 message_id 或者有 answer 字段（即使为空），都创建消息
+    if (difyMsg.message_id || difyMsg.answer !== undefined) {
       messages.push({
         id: `assistant-${difyMsg.id}`,
         role: 'assistant',
-        content: difyMsg.answer,
+        content: difyMsg.answer || '', // 即使为空也设置为空字符串
         timestamp: new Date(difyMsg.created_at * 1000).toISOString(),
         message_id: difyMsg.message_id,
         // 从历史消息中提取点赞数据
@@ -76,10 +77,35 @@ function App() {
 
       // 将 Dify 消息转换为前端消息格式
       const historyMessages: Message[] = []
-      response.data.forEach((difyMsg) => {
-        const converted = convertDifyMessageToMessage(difyMsg)
-        historyMessages.push(...converted)
-      })
+
+      // 如果返回数据为空，创建空消息展示
+      if (!response.data || response.data.length === 0) {
+        // 即使数据为空，也创建一个空的 assistant 消息用于展示
+        const emptyMessage: Message = {
+          id: `empty-${Date.now()}`,
+          role: 'assistant',
+          content: '',
+          timestamp: new Date().toISOString(),
+        }
+        historyMessages.push(emptyMessage)
+      } else {
+        response.data.forEach((difyMsg) => {
+          const converted = convertDifyMessageToMessage(difyMsg)
+          // 即使内容为空也添加，用于展示空回复
+          historyMessages.push(...converted)
+        })
+
+        // 如果转换后没有消息，确保至少有一个空的 assistant 消息
+        if (historyMessages.length === 0) {
+          const emptyMessage: Message = {
+            id: `empty-${Date.now()}`,
+            role: 'assistant',
+            content: '',
+            timestamp: new Date().toISOString(),
+          }
+          historyMessages.push(emptyMessage)
+        }
+      }
 
       // 按时间戳排序（从旧到新）
       historyMessages.sort((a, b) =>
@@ -93,7 +119,7 @@ function App() {
       const lastAssistantMsg = historyMessages
         .filter(msg => msg.role === 'assistant')
         .pop()
-      if (lastAssistantMsg && lastAssistantMsg.content) {
+      if (lastAssistantMsg && lastAssistantMsg.content && lastAssistantMsg.content.trim().length > 0) {
         const extracted = extractContent(lastAssistantMsg.content)
         setRenderContent(extracted)
       }
@@ -163,7 +189,8 @@ function App() {
         conversation_id: conversationId,
         inputs: {},
         files: files || [],
-        response_mode: 'streaming'
+        response_mode: 'streaming',
+        user: DEFAULT_USER
       },
       {
         onChunk: (chunk) => {
@@ -249,11 +276,10 @@ function App() {
         },
         onError: (error) => {
           console.error('Stream error:', error)
-          const errorMessage = error.message || '请求失败，请稍后重试'
-
+          // 异常时返回空内容，不显示错误消息
           setMessages(prev => prev.map(msg =>
             msg.id === assistantMessageId
-              ? { ...msg, content: `错误: ${errorMessage}` }
+              ? { ...msg, content: '', isStreaming: false }
               : msg
           ))
           setRenderContent({ html: null, mjml: null })
@@ -292,17 +318,22 @@ function App() {
 
             // 如果有 message_id，获取建议问题
             if (messageId) {
-              getSuggestedQuestions({
+              getSuggestedQuestions({ 
                 message_id: messageId,
-                user: DEFAULT_USER
+                user: DEFAULT_USER 
               })
                 .then(response => {
-                  if (response.data && response.data.length > 0) {
-                    setMessages(prevMsgs => prevMsgs.map(msg =>
-                      msg.id === assistantMessageId
-                        ? { ...msg, suggestedQuestions: response.data }
-                        : msg
-                    ))
+                  // 只有当有建议问题且不为空时才设置
+                  if (response.data && Array.isArray(response.data) && response.data.length > 0) {
+                    // 过滤掉空字符串
+                    const validQuestions = response.data.filter(q => q && q.trim().length > 0)
+                    if (validQuestions.length > 0) {
+                      setMessages(prevMsgs => prevMsgs.map(msg =>
+                        msg.id === assistantMessageId
+                          ? { ...msg, suggestedQuestions: validQuestions }
+                          : msg
+                      ))
+                    }
                   }
                 })
                 .catch(error => {

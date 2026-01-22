@@ -92,7 +92,7 @@ const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = fals
         <div ref={messagesEndRef} />
       </div>
       <div className="chat-input-wrapper">
-        <ChatInput onSend={onSend} disabled={isLoading} />
+        <ChatInput onSend={onSend} disabled={false} />
       </div>
     </div>
   )

@@ -1,4 +1,6 @@
-const API_BASE_URL = 'http://10.46.227.57:5000'
+// Dify API 配置
+const DIFY_API_URL = import.meta.env.VITE_DIFY_BASE_URL || 'https://api.dify.ai/v1'
+const DIFY_API_KEY = import.meta.env.VITE_DIFY_API_KEY || '' // 从环境变量读取 API Key
 
 export interface ChatFile {
     type: 'image' | 'document' | 'audio' | 'video'
@@ -12,6 +14,7 @@ export interface ChatRequest {
     inputs?: Record<string, any>
     files?: ChatFile[] // File objects with type, transfer_method, and url
     response_mode?: 'blocking' | 'streaming'
+    user?: string // 用户标识
 }
 
 export interface ChatResponse {
@@ -31,7 +34,7 @@ export interface ChatResponse {
  * 调用 Dify Agent API (Blocking 模式)
  */
 export async function chatAgent(request: ChatRequest): Promise<ChatResponse> {
-    const response = await fetch(`${API_BASE_URL}/api/agent/chat`, {
+    const response = await fetch(`${DIFY_API_URL}/chat-messages`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -79,17 +82,20 @@ export function chatAgentStream(
 ): () => void {
     const abortController = new AbortController()
 
-    fetch(`${API_BASE_URL}/api/agent/chat`, {
+    // 直接调用 Dify API
+    fetch(`${DIFY_API_URL}/chat-messages`, {
         method: 'POST',
         headers: {
+            'Authorization': `Bearer ${DIFY_API_KEY}`,
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-            query: request.query,
-            conversation_id: request.conversation_id || '',
             inputs: request.inputs || {},
-            files: request.files || [],
+            query: request.query,
             response_mode: 'streaming',
+            conversation_id: request.conversation_id || '',
+            user: request.user || 'default-user',
+            files: request.files || [],
         }),
         signal: abortController.signal,
     })
@@ -258,37 +264,35 @@ export function extractHTML(text: string): string | null {
 /**
  * 上传文件到服务器
  */
+// Dify API 文件上传返回格式
 export interface UploadResponse {
-    success: boolean
-    total: number
-    successful: number
-    failed: number
-    results: Array<{
-        filename: string
-        success: boolean
-        data: {
-            id?: string
-            file_id?: string
-            url?: string
-            source_url?: string
-            [key: string]: any
-        }
-    }>
-    errors?: Array<{
-        filename: string
-        success: boolean
-        error: string
-        status?: number
-    }>
-    timestamp?: string
+    id: string
+    name: string
+    size: number
+    extension: string
+    mime_type: string
+    created_by: string
+    created_at: number
+    preview_url: string | null
+    source_url: string
+    original_url: string | null
+    user_id: string | null
+    tenant_id: string
+    conversation_id: string | null
+    file_key: string | null
 }
-
-export async function uploadFile(file: File): Promise<UploadResponse> {
+export async function uploadFile(file: File, user: string = 'default-user'): Promise<UploadResponse> {
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('user', user)
 
-    const response = await fetch(`${API_BASE_URL}/api/agent/upload`, {
+    // 注意：不要设置 Content-Type header，浏览器会自动设置为 multipart/form-data 并包含 boundary
+    const response = await fetch(`${DIFY_API_URL}/files/upload`, {
         method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${DIFY_API_KEY}`,
+            // 不设置 Content-Type，让浏览器自动设置 multipart/form-data
+        },
         body: formData,
     })
 
@@ -313,9 +317,10 @@ export interface StopChatResponse {
 }
 
 export async function stopChat(taskId: string): Promise<StopChatResponse> {
-    const response = await fetch(`${API_BASE_URL}/api/agent/chat/${taskId}/stop`, {
+    const response = await fetch(`${DIFY_API_URL}/${taskId}/stop`, {
         method: 'POST',
         headers: {
+            'Authorization': `Bearer ${DIFY_API_KEY}`,
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -346,16 +351,24 @@ export interface FeedbackResponse {
 }
 
 export async function submitFeedback(messageId: string, feedback: FeedbackRequest): Promise<FeedbackResponse> {
-    const response = await fetch(`${API_BASE_URL}/api/agent/messages/${messageId}/feedbacks`, {
+    // 直接调用 Dify API
+    const requestData: any = {
+        rating: feedback.rating,
+        user: feedback.user || 'default-user',
+    }
+
+    // 如果有 content，添加到请求数据中
+    if (feedback.content) {
+        requestData.content = feedback.content
+    }
+
+    const response = await fetch(`${DIFY_API_URL}/messages/${messageId}/feedbacks`, {
         method: 'POST',
         headers: {
+            'Authorization': `Bearer ${DIFY_API_KEY}`,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-            rating: feedback.rating,
-            user: feedback.user || 'default-user',
-            content: feedback.content || ''
-        }),
+        body: JSON.stringify(requestData),
     })
 
     if (!response.ok) {
@@ -396,14 +409,16 @@ export interface GetMessagesResponse {
 }
 
 export async function getMessages(request: GetMessagesRequest): Promise<GetMessagesResponse> {
+    // 直接调用 Dify API
     const params = new URLSearchParams({
         conversation_id: request.conversation_id,
-        ...(request.user && { user: request.user })
+        user: request.user || 'default-user',
     })
 
-    const response = await fetch(`${API_BASE_URL}/api/agent/messages?${params.toString()}`, {
+    const response = await fetch(`${DIFY_API_URL}/messages?${params.toString()}`, {
         method: 'GET',
         headers: {
+            'Authorization': `Bearer ${DIFY_API_KEY}`,
             'Content-Type': 'application/json',
         },
     })
@@ -430,16 +445,18 @@ export interface GetSuggestedQuestionsResponse {
 }
 
 export async function getSuggestedQuestions(request: GetSuggestedQuestionsRequest): Promise<GetSuggestedQuestionsResponse> {
+    // 直接调用 Dify API
     const params = new URLSearchParams()
     if (request.user) {
         params.append('user', request.user)
     }
 
-    const url = `${API_BASE_URL}/api/agent/messages/${request.message_id}/suggested${params.toString() ? '?' + params.toString() : ''}`
+    const url = `${DIFY_API_URL}/messages/${request.message_id}/suggested${params.toString() ? '?' + params.toString() : ''}`
 
     const response = await fetch(url, {
         method: 'GET',
         headers: {
+            'Authorization': `Bearer ${DIFY_API_KEY}`,
             'Content-Type': 'application/json',
         },
     })
