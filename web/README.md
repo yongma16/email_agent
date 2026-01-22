@@ -24,7 +24,13 @@ npm install
 npm run dev
 ```
 
-The app will be available at `http://localhost:5173`
+The app will be available at:
+- Local: `http://localhost:5173`
+- Network: `http://<your-ip>:5173` (accessible from other devices on the same network)
+
+To find your IP address:
+- Windows: Run `ipconfig` in Command Prompt and look for "IPv4 Address"
+- Mac/Linux: Run `ifconfig` or `ip addr` in Terminal
 
 ### Build
 

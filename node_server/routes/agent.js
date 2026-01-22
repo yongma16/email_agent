@@ -486,6 +486,234 @@ router.post('/messages/:message_id/feedbacks', async (req, res) => {
 });
 
 /**
+ * GET /api/agent/feedbacks
+ * Get feedback list (activity likes/dislikes)
+ * 
+ * Query parameters:
+ * - page: Page number (optional, default: 1)
+ * - limit: Number of items per page (optional, default: 20)
+ */
+router.get('/feedbacks', async (req, res) => {
+    try {
+        // Validate environment variables
+        if (!DIFY_API_KEY) {
+            return res.status(500).json({
+                error: 'Configuration Error',
+                message: 'DIFY_API_KEY must be set in .env file'
+            });
+        }
+
+        // Get query parameters
+        const page = req.query.page || '1';
+        const limit = req.query.limit || '20';
+
+        // Construct Dify API feedbacks URL with query parameters
+        const feedbacksUrl = `https://api.dify.ai/v1/app/feedbacks?page=${page}&limit=${limit}`;
+
+        // Configure axios request
+        const config = {
+            method: 'get',
+            url: feedbacksUrl,
+            headers: {
+                'Authorization': `Bearer ${DIFY_API_KEY}`,
+                'Content-Type': 'application/json',
+                'Accept': '*/*'
+            }
+        };
+
+        // Send request to Dify API
+        const response = await axios(config);
+
+        // Return the response directly from Dify API
+        res.json(response.data);
+    } catch (error) {
+        console.error('Get feedbacks error:', error);
+
+        // Handle axios errors
+        if (error.response) {
+            res.status(error.response.status).json({
+                error: 'Dify API Error',
+                message: error.response.data?.message || error.message,
+                status: error.response.status
+            });
+        } else if (error.request) {
+            res.status(503).json({
+                error: 'Service Unavailable',
+                message: 'No response from Dify API'
+            });
+        } else {
+            res.status(500).json({
+                error: 'Internal Server Error',
+                message: error.message
+            });
+        }
+    }
+});
+
+/**
+ * GET /api/agent/messages/:message_id/suggested
+ * Get suggested questions for next round
+ * 
+ * Query parameters:
+ * - user: User identifier (optional, default: 'default-user')
+ * 
+ * Returns:
+ * {
+ *   "result": "success",
+ *   "data": ["question1", "question2", "question3"]
+ * }
+ */
+router.get('/messages/:message_id/suggested', async (req, res) => {
+    try {
+        // Validate environment variables
+        if (!DIFY_API_KEY) {
+            return res.status(500).json({
+                error: 'Configuration Error',
+                message: 'DIFY_API_KEY must be set in .env file'
+            });
+        }
+
+        // Get message_id from URL parameters
+        const message_id = req.params.message_id;
+        if (!message_id) {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'message_id is required in URL path'
+            });
+        }
+
+        // Get user from query parameters or use default
+        const user = req.query.user || 'default-user';
+
+        // Construct Dify API suggested questions URL
+        const suggestedUrl = `https://api.dify.ai/v1/messages/${message_id}/suggested?user=${user}`;
+
+        // Configure axios request
+        const config = {
+            method: 'get',
+            url: suggestedUrl,
+            headers: {
+                'Authorization': `Bearer ${DIFY_API_KEY}`,
+                'Content-Type': 'application/json',
+                'Accept': '*/*'
+            }
+        };
+
+        // Send request to Dify API
+        const response = await axios(config);
+
+        // Return the response directly from Dify API
+        // Format: { "result": "success", "data": ["a", "b", "c"] }
+        res.json(response.data);
+    } catch (error) {
+        console.error('Get suggested questions error:', error);
+
+        // Handle axios errors
+        if (error.response) {
+            res.status(error.response.status).json({
+                error: 'Dify API Error',
+                message: error.response.data?.message || error.message,
+                status: error.response.status,
+                message_id: req.params.message_id
+            });
+        } else if (error.request) {
+            res.status(503).json({
+                error: 'Service Unavailable',
+                message: 'No response from Dify API',
+                message_id: req.params.message_id
+            });
+        } else {
+            res.status(500).json({
+                error: 'Internal Server Error',
+                message: error.message,
+                message_id: req.params.message_id
+            });
+        }
+    }
+});
+
+/**
+ * GET /api/agent/messages
+ * Get conversation history messages
+ * 
+ * Query parameters:
+ * - user: User identifier (optional, default: 'default-user')
+ * - conversation_id: Conversation ID (required)
+ * 
+ * Returns:
+ * {
+ *   "limit": 20,
+ *   "has_more": false,
+ *   "data": [...]
+ * }
+ */
+router.get('/messages', async (req, res) => {
+    try {
+        // Validate environment variables
+        if (!DIFY_API_KEY) {
+            return res.status(500).json({
+                error: 'Configuration Error',
+                message: 'DIFY_API_KEY must be set in .env file'
+            });
+        }
+
+        // Get query parameters
+        const user = req.query.user || 'default-user';
+        const conversation_id = req.query.conversation_id;
+
+        // Validate required fields
+        if (!conversation_id) {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'conversation_id is required as query parameter'
+            });
+        }
+
+        // Construct Dify API messages URL with query parameters
+        const messagesUrl = `https://api.dify.ai/v1/messages?user=${user}&conversation_id=${conversation_id}`;
+
+        // Configure axios request
+        const config = {
+            method: 'get',
+            url: messagesUrl,
+            headers: {
+                'Authorization': `Bearer ${DIFY_API_KEY}`,
+                'Content-Type': 'application/json',
+                'Accept': '*/*'
+            }
+        };
+
+        // Send request to Dify API
+        const response = await axios(config);
+
+        // Return the response directly from Dify API
+        // Format: { "limit": 20, "has_more": false, "data": [...] }
+        res.json(response.data);
+    } catch (error) {
+        console.error('Get messages error:', error);
+
+        // Handle axios errors
+        if (error.response) {
+            res.status(error.response.status).json({
+                error: 'Dify API Error',
+                message: error.response.data?.message || error.message,
+                status: error.response.status
+            });
+        } else if (error.request) {
+            res.status(503).json({
+                error: 'Service Unavailable',
+                message: 'No response from Dify API'
+            });
+        } else {
+            res.status(500).json({
+                error: 'Internal Server Error',
+                message: error.message
+            });
+        }
+    }
+});
+
+/**
  * GET /api/agent/health
  * Check if the agent service is available
  */

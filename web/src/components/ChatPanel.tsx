@@ -12,9 +12,10 @@ interface ChatPanelProps {
   isLoading?: boolean
   onStop?: () => void
   canStop?: boolean
+  onSuggestedQuestionClick?: (question: string) => void
 }
 
-const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = false }: ChatPanelProps) => {
+const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = false, onSuggestedQuestionClick }: ChatPanelProps) => {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [typingMessageIds, setTypingMessageIds] = useState<Set<string>>(new Set())
 
@@ -71,6 +72,7 @@ const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = fals
               message={message}
               enableTyping={typingMessageIds.has(message.id)}
               isLoading={isLoading && message.isStreaming === true}
+              onSuggestedQuestionClick={onSuggestedQuestionClick}
             />
           ))
         )}

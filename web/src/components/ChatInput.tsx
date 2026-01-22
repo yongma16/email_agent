@@ -160,7 +160,7 @@ const ChatInput = ({ onSend, disabled = false }: ChatInputProps) => {
           disabled={disabled || isUploading}
         />
         <div className="chat-actions">
-          <select 
+          {/* <select
             className="model-select"
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
@@ -169,7 +169,7 @@ const ChatInput = ({ onSend, disabled = false }: ChatInputProps) => {
             <option>GPT 41</option>
             <option>GPT 4</option>
             <option>GPT 3.5</option>
-          </select>
+          </select> */}
           <button 
             type="button" 
             className="action-btn" 
@@ -179,12 +179,12 @@ const ChatInput = ({ onSend, disabled = false }: ChatInputProps) => {
           >
             📷
           </button>
-          <button type="button" className="action-btn" title="选择元素">
+          {/* <button type="button" className="action-btn" title="选择元素">
             🎯
-          </button>
-          <button type="button" className="action-btn" title="语音输入">
+          </button> */}
+          {/* <button type="button" className="action-btn" title="语音输入">
             🎤
-          </button>
+          </button> */}
           <button type="submit" className="action-btn send-btn" title="发送" disabled={disabled || isUploading}>
             ↑
           </button>

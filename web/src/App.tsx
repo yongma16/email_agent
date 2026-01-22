@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 import ChatPanel from './components/ChatPanel'
 import RenderArea from './components/RenderArea'
 import Resizer from './components/Resizer'
-import { chatAgentStream, extractContent, stopChat } from './services/api'
-
+import { chatAgentStream, extractContent, stopChat, getMessages, getSuggestedQuestions, DifyMessage } from './services/api'
 import { ChatFile } from './services/api'
 
 export interface Message {
@@ -16,16 +15,120 @@ export interface Message {
   files?: ChatFile[] // 上传的图片文件
   isStreaming?: boolean // 是否为流式消息
   message_id?: string // Dify 返回的 message_id，用于反馈
+  suggestedQuestions?: string[] // 建议问题列表
+  feedbackRating?: 'like' | 'dislike' // 反馈评分（从历史消息中获取）
 }
+
+const CONVERSATION_ID_KEY = 'email_agent_conversation_id'
+const DEFAULT_USER = 'default-user' // 默认用户标识
 
 function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [renderContent, setRenderContent] = useState<{ html: string | null; mjml: string | null }>({ html: null, mjml: null })
   const [isLoading, setIsLoading] = useState(false)
-  const [conversationId, setConversationId] = useState<string>('')
+  // 从 localStorage 读取 conversation_id
+  const [conversationId, setConversationId] = useState<string>(() => {
+    return localStorage.getItem(CONVERSATION_ID_KEY) || ''
+  })
   const [chatWidth, setChatWidth] = useState<number>(40) // 初始宽度 40%
   const [currentTaskId, setCurrentTaskId] = useState<string | null>(null)
   const [streamAbort, setStreamAbort] = useState<(() => void) | null>(null)
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
+  const [loadedConversationId, setLoadedConversationId] = useState<string>('')
+
+  // 将 Dify API 返回的消息格式转换为前端 Message 格式
+  const convertDifyMessageToMessage = (difyMsg: DifyMessage): Message[] => {
+    const messages: Message[] = []
+
+    // 用户消息
+    if (difyMsg.query) {
+      messages.push({
+        id: `user-${difyMsg.id}`,
+        role: 'user',
+        content: difyMsg.query,
+        timestamp: new Date(difyMsg.created_at * 1000).toISOString(),
+      })
+    }
+
+    // AI 回复消息
+    if (difyMsg.answer) {
+      messages.push({
+        id: `assistant-${difyMsg.id}`,
+        role: 'assistant',
+        content: difyMsg.answer,
+        timestamp: new Date(difyMsg.created_at * 1000).toISOString(),
+        message_id: difyMsg.message_id,
+        // 从历史消息中提取点赞数据
+        feedbackRating: difyMsg.feedback?.rating,
+      })
+    }
+
+    return messages
+  }
+
+  // 加载历史消息
+  const loadHistoryMessages = async (convId: string) => {
+    if (!convId || isLoadingHistory || convId === loadedConversationId) return
+
+    setIsLoadingHistory(true)
+    try {
+      const response = await getMessages({ conversation_id: convId })
+
+      // 将 Dify 消息转换为前端消息格式
+      const historyMessages: Message[] = []
+      response.data.forEach((difyMsg) => {
+        const converted = convertDifyMessageToMessage(difyMsg)
+        historyMessages.push(...converted)
+      })
+
+      // 按时间戳排序（从旧到新）
+      historyMessages.sort((a, b) =>
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      )
+
+      setMessages(historyMessages)
+      setLoadedConversationId(convId)
+
+      // 如果有最后一条 AI 消息，提取 HTML/MJML
+      const lastAssistantMsg = historyMessages
+        .filter(msg => msg.role === 'assistant')
+        .pop()
+      if (lastAssistantMsg && lastAssistantMsg.content) {
+        const extracted = extractContent(lastAssistantMsg.content)
+        setRenderContent(extracted)
+      }
+    } catch (error) {
+      console.error('加载历史消息失败:', error)
+    } finally {
+      setIsLoadingHistory(false)
+    }
+  }
+
+  // 当 conversation_id 更新时，保存到 localStorage
+  useEffect(() => {
+    if (conversationId) {
+      localStorage.setItem(CONVERSATION_ID_KEY, conversationId)
+    }
+  }, [conversationId])
+
+  // 页面初始化时，如果有 conversation_id，加载历史消息
+  useEffect(() => {
+    const savedConversationId = localStorage.getItem(CONVERSATION_ID_KEY)
+    if (savedConversationId) {
+      setConversationId(savedConversationId)
+      // 直接调用 loadHistoryMessages，不依赖 loadedConversationId
+      loadHistoryMessages(savedConversationId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // 只在组件挂载时执行一次
+
+  // 当 conversation_id 变化时，加载历史消息（只在首次设置或变化时加载）
+  useEffect(() => {
+    if (conversationId && conversationId !== loadedConversationId && !isLoadingHistory) {
+      loadHistoryMessages(conversationId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId])
 
   const handleSendMessage = async (content: string, files?: ChatFile[]) => {
     const userMessage: Message = {
@@ -158,7 +261,7 @@ function App() {
           setCurrentTaskId(null)
           setStreamAbort(null)
         },
-        onComplete: (_taskId, convId) => {
+        onComplete: async (_taskId, convId) => {
           // 更新 conversation_id
           if (convId) {
             setConversationId(convId)
@@ -168,15 +271,48 @@ function App() {
           const finalAnswer = accumulatedAnswerRef.current
 
           // 确保最终内容正确保存并标记流式完成
-          setMessages(prev => prev.map(msg =>
-            msg.id === assistantMessageId 
-              ? {
-                ...msg,
-                content: finalAnswer || msg.content, // 如果 finalAnswer 为空，保留已有内容
-                isStreaming: false
-              }
-              : msg
-          ))
+          setMessages(prev => {
+            const updated = prev.map(msg =>
+              msg.id === assistantMessageId
+                ? {
+                  ...msg,
+                  content: finalAnswer || msg.content, // 如果 finalAnswer 为空，保留已有内容
+                  isStreaming: false
+                }
+                : msg
+            )
+
+            return updated
+          })
+
+          // 获取当前消息的 message_id 并获取建议问题
+          setMessages(prev => {
+            const assistantMsg = prev.find(msg => msg.id === assistantMessageId)
+            const messageId = assistantMsg?.message_id
+
+            // 如果有 message_id，获取建议问题
+            if (messageId) {
+              getSuggestedQuestions({
+                message_id: messageId,
+                user: DEFAULT_USER
+              })
+                .then(response => {
+                  if (response.data && response.data.length > 0) {
+                    setMessages(prevMsgs => prevMsgs.map(msg =>
+                      msg.id === assistantMessageId
+                        ? { ...msg, suggestedQuestions: response.data }
+                        : msg
+                    ))
+                  }
+                })
+                .catch(error => {
+                  console.error('获取建议问题失败:', error)
+                  // 静默失败，不影响主流程
+                })
+            }
+
+            return prev
+          })
 
           // 如果有内容，提取 HTML 和 MJML
           if (finalAnswer && finalAnswer.trim() !== '') {
@@ -214,6 +350,7 @@ function App() {
     setCurrentTaskId(null)
   }
 
+
   return (
     <div className="app-container">
       <div
@@ -226,6 +363,7 @@ function App() {
           isLoading={isLoading}
           onStop={handleStopChat}
           canStop={isLoading && currentTaskId !== null}
+          onSuggestedQuestionClick={(question) => handleSendMessage(question)}
         />
       </div>
       <Resizer

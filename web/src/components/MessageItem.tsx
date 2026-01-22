@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Message } from '../App'
 import { useTypingEffect } from '../hooks/useTypingEffect'
@@ -10,14 +10,29 @@ interface MessageItemProps {
   enableTyping?: boolean // 是否启用打字效果
   isLoading?: boolean // 是否正在加载（用于流式消息显示光标）
   onFeedback?: (messageId: string, rating: 'like' | 'dislike') => void // 反馈回调
+  onSuggestedQuestionClick?: (question: string) => void // 点击建议问题的回调
 }
 
-const MessageItem = ({ message, enableTyping = false, isLoading = false, onFeedback }: MessageItemProps) => {
+const MessageItem = ({ message, enableTyping = false, isLoading = false, onFeedback, onSuggestedQuestionClick }: MessageItemProps) => {
   // 流式消息直接显示内容，不使用打字效果
   const isStreaming = message.isStreaming === true
   const shouldType = enableTyping && message.role === 'assistant' && !isStreaming
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false)
-  const [feedbackStatus, setFeedbackStatus] = useState<'liked' | 'disliked' | null>(null)
+  // 从消息中获取初始反馈状态，如果没有则从历史消息的 feedbackRating 中获取
+  const [feedbackStatus, setFeedbackStatus] = useState<'liked' | 'disliked' | null>(() => {
+    if (message.feedbackRating === 'like') return 'liked'
+    if (message.feedbackRating === 'dislike') return 'disliked'
+    return null
+  })
+
+  // 当消息的 feedbackRating 变化时，同步更新反馈状态
+  useEffect(() => {
+    if (message.feedbackRating === 'like') {
+      setFeedbackStatus('liked')
+    } else if (message.feedbackRating === 'dislike') {
+      setFeedbackStatus('disliked')
+    }
+  }, [message.feedbackRating])
 
   const { displayedText, isTyping } = useTypingEffect({
     text: message.content,
@@ -76,6 +91,24 @@ const MessageItem = ({ message, enableTyping = false, isLoading = false, onFeedb
           <div className="message-text markdown-content">
             <ReactMarkdown>{displayContent}</ReactMarkdown>
             {showCursor && <span className="typing-cursor">|</span>}
+          </div>
+        )}
+        {/* 建议问题 */}
+        {message.role === 'assistant' && message.suggestedQuestions && message.suggestedQuestions.length > 0 && (
+          <div className="message-suggested-questions">
+            <div className="suggested-questions-label">建议问题：</div>
+            <div className="suggested-questions-list">
+              {message.suggestedQuestions.map((question, index) => (
+                <button
+                  key={index}
+                  className="suggested-question-btn"
+                  onClick={() => onSuggestedQuestionClick && onSuggestedQuestionClick(question)}
+                  title="点击发送此问题"
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         <div className="message-footer">

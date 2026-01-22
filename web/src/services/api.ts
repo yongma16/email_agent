@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:5000'
+const API_BASE_URL = 'http://10.46.227.57:5000'
 
 export interface ChatFile {
     type: 'image' | 'document' | 'audio' | 'video'
@@ -356,6 +356,92 @@ export async function submitFeedback(messageId: string, feedback: FeedbackReques
             user: feedback.user || 'default-user',
             content: feedback.content || ''
         }),
+    })
+
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.message || `HTTP error! status: ${response.status}`)
+    }
+
+    return response.json()
+}
+
+/**
+ * 获取对话历史消息
+ */
+export interface GetMessagesRequest {
+    conversation_id: string
+    user?: string
+}
+
+export interface DifyMessage {
+    id: string
+    conversation_id: string
+    inputs: Record<string, any>
+    query: string
+    answer: string
+    message_id: string
+    feedback?: {
+        rating: 'like' | 'dislike'
+        [key: string]: any
+    }
+    created_at: number
+    [key: string]: any
+}
+
+export interface GetMessagesResponse {
+    limit: number
+    has_more: boolean
+    data: DifyMessage[]
+}
+
+export async function getMessages(request: GetMessagesRequest): Promise<GetMessagesResponse> {
+    const params = new URLSearchParams({
+        conversation_id: request.conversation_id,
+        ...(request.user && { user: request.user })
+    })
+
+    const response = await fetch(`${API_BASE_URL}/api/agent/messages?${params.toString()}`, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+    })
+
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.message || `HTTP error! status: ${response.status}`)
+    }
+
+    return response.json()
+}
+
+/**
+ * 获取建议问题
+ */
+export interface GetSuggestedQuestionsRequest {
+    message_id: string
+    user?: string
+}
+
+export interface GetSuggestedQuestionsResponse {
+    result: string
+    data: string[]
+}
+
+export async function getSuggestedQuestions(request: GetSuggestedQuestionsRequest): Promise<GetSuggestedQuestionsResponse> {
+    const params = new URLSearchParams()
+    if (request.user) {
+        params.append('user', request.user)
+    }
+
+    const url = `${API_BASE_URL}/api/agent/messages/${request.message_id}/suggested${params.toString() ? '?' + params.toString() : ''}`
+
+    const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+        },
     })
 
     if (!response.ok) {
