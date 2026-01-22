@@ -15,6 +15,7 @@ export interface Message {
   type?: 'thinking' | 'plan' | 'files'
   files?: ChatFile[] // 上传的图片文件
   isStreaming?: boolean // 是否为流式消息
+  message_id?: string // Dify 返回的 message_id，用于反馈
 }
 
 function App() {
@@ -73,6 +74,9 @@ function App() {
 
           // 当 event 为 "message" 时，answer 内容不断追加
           if (eventType === 'message') {
+            // 提取 message_id
+            const messageId = chunk.message_id || chunk.id
+
             // answer 字段是累积的完整答案
             if (chunk.answer !== undefined && chunk.answer !== null) {
               // 使用 answer 字段（累积的完整答案）
@@ -80,10 +84,14 @@ function App() {
 
               const currentAnswer = accumulatedAnswerRef.current
 
-              // 更新消息内容
+              // 更新消息内容，同时保存 message_id
               setMessages(prev => prev.map(msg =>
                 msg.id === assistantMessageId
-                  ? { ...msg, content: currentAnswer }
+                  ? {
+                    ...msg,
+                    content: currentAnswer,
+                    message_id: messageId || msg.message_id // 保存 message_id
+                  }
                   : msg
               ))
 
@@ -92,6 +100,13 @@ function App() {
                 const extracted = extractContent(currentAnswer)
                 setRenderContent(extracted)
               }
+            } else if (messageId) {
+              // 即使没有 answer，也保存 message_id
+              setMessages(prev => prev.map(msg =>
+                msg.id === assistantMessageId
+                  ? { ...msg, message_id: messageId }
+                  : msg
+              ))
             }
           }
           // 当 event 为 "node_finished" 时，流式完成

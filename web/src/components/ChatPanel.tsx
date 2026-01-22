@@ -19,13 +19,25 @@ const ChatPanel = ({ messages, onSend, isLoading = false, onStop, canStop = fals
   const [typingMessageIds, setTypingMessageIds] = useState<Set<string>>(new Set())
 
   // 当新消息添加时，如果是 assistant 消息且不是流式消息，启用打字效果
+  // 但历史消息（时间戳距离现在超过 3 秒）不应该有打字效果
   useEffect(() => {
     const lastMessage = messages[messages.length - 1]
     if (lastMessage && 
         lastMessage.role === 'assistant' && 
         !lastMessage.isStreaming && 
-        !typingMessageIds.has(lastMessage.id)) {
-      setTypingMessageIds(prev => new Set(prev).add(lastMessage.id))
+        !typingMessageIds.has(lastMessage.id) &&
+        lastMessage.content && 
+        lastMessage.content.trim().length > 0) {
+      // 检查消息是否是历史消息：如果时间戳距离现在超过 3 秒，认为是历史消息
+      const messageTime = new Date(lastMessage.timestamp).getTime()
+      const now = Date.now()
+      const timeDiff = now - messageTime
+      
+      // 只有新消息（3 秒内创建）且有内容时才启用打字效果
+      // 历史消息（超过 3 秒）不应用打字效果
+      if (timeDiff < 3000) {
+        setTypingMessageIds(prev => new Set(prev).add(lastMessage.id))
+      }
     }
   }, [messages, typingMessageIds])
 

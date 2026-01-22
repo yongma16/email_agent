@@ -330,3 +330,38 @@ export async function stopChat(taskId: string): Promise<StopChatResponse> {
 
     return response.json()
 }
+
+/**
+ * 提交消息反馈（点赞/点踩）
+ */
+export interface FeedbackRequest {
+    rating: 'like' | 'dislike'
+    user?: string
+    content?: string
+}
+
+export interface FeedbackResponse {
+    result: string
+    [key: string]: any
+}
+
+export async function submitFeedback(messageId: string, feedback: FeedbackRequest): Promise<FeedbackResponse> {
+    const response = await fetch(`${API_BASE_URL}/api/agent/messages/${messageId}/feedbacks`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            rating: feedback.rating,
+            user: feedback.user || 'default-user',
+            content: feedback.content || ''
+        }),
+    })
+
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.message || `HTTP error! status: ${response.status}`)
+    }
+
+    return response.json()
+}

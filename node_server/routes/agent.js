@@ -374,6 +374,118 @@ router.post('/chat/:task_id/stop', async (req, res) => {
 });
 
 /**
+ * POST /api/agent/messages/:message_id/feedbacks
+ * Submit feedback (like/dislike) for a message
+ * 
+ * Request body:
+ * {
+ *   "rating": "like" | "dislike",  // Required: Feedback rating
+ *   "user": "string",              // Optional: User identifier (default: 'default-user')
+ *   "content": "string"            // Optional: Feedback content
+ * }
+ */
+router.post('/messages/:message_id/feedbacks', async (req, res) => {
+    try {
+        // Validate environment variables
+        if (!DIFY_API_KEY) {
+            return res.status(500).json({
+                error: 'Configuration Error',
+                message: 'DIFY_API_KEY must be set in .env file'
+            });
+        }
+
+        // Get message_id from URL parameters
+        const message_id = req.params.message_id;
+        if (!message_id) {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'message_id is required in URL path'
+            });
+        }
+
+        // Get request body parameters
+        const {
+            rating,
+            user = 'default-user',
+            content = ''
+        } = req.body;
+
+        // Validate required fields
+        if (!rating) {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'rating is required (must be "like" or "dislike")'
+            });
+        }
+
+        // Validate rating value
+        if (rating !== 'like' && rating !== 'dislike') {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'rating must be either "like" or "dislike"'
+            });
+        }
+
+        // Construct Dify API feedback URL
+        const feedbackUrl = `https://api.dify.ai/v1/messages/${message_id}/feedbacks`;
+
+        // Prepare request data
+        const requestData = {
+            rating: rating,
+            user: user
+        };
+
+        // Add content if provided
+        if (content) {
+            requestData.content = content;
+        }
+
+        // Configure axios request
+        const config = {
+            method: 'post',
+            url: feedbackUrl,
+            headers: {
+                'Authorization': `Bearer ${DIFY_API_KEY}`,
+                'Content-Type': 'application/json',
+                'Accept': '*/*'
+            },
+            data: requestData
+        };
+
+        // Send request to Dify API
+        const response = await axios(config);
+
+        // Dify API returns { "result": "success" }
+        // Return the response directly from Dify API
+        res.json(response.data);
+    } catch (error) {
+        console.error('Feedback error:', error);
+
+        // Handle axios errors
+        if (error.response) {
+            res.status(error.response.status).json({
+                error: 'Dify API Error',
+                message: error.response.data?.message || error.message,
+                status: error.response.status,
+                message_id: req.params.message_id
+            });
+        } else if (error.request) {
+            res.status(503).json({
+                error: 'Service Unavailable',
+                message: 'No response from Dify API',
+                message_id: req.params.message_id
+            });
+        } else {
+            res.status(500).json({
+                error: 'Internal Server Error',
+                message: error.message,
+                message_id: req.params.message_id
+            });
+        }
+    }
+});
+
+/**
  * GET /api/agent/health
  * Check if the agent service is available
  */

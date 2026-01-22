@@ -164,3 +164,74 @@
 .chat-message.assistant .message-image-item {
   border: 1px solid #e5e7eb;
 }
+
+/* 消息底部区域 */
+.message-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.message-time {
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+
+/* 反馈按钮区域 */
+.message-feedback {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.feedback-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 1rem;
+  transition: all 0.2s;
+  opacity: 0.6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feedback-btn:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.feedback-btn:active {
+  transform: scale(0.95);
+}
+
+.feedback-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.feedback-btn.active {
+  opacity: 1;
+  background-color: rgba(59, 130, 246, 0.1);
+}
+
+.feedback-btn.like-btn.active {
+  background-color: rgba(34, 197, 94, 0.1);
+}
+
+.feedback-btn.dislike-btn.active {
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.chat-message.user .message-footer {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.chat-message.assistant .message-footer {
+  border-top-color: rgba(0, 0, 0, 0.05);
+}
