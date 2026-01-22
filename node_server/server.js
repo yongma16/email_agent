@@ -29,6 +29,7 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api', require('./routes/api'));
+app.use('/api/agent', require('./routes/agent'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
